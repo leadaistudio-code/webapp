@@ -1,0 +1,241 @@
+// AISOLUTIONDESK — multi-agent SaaS for SMEs.
+// PostgreSQL on Supabase. The app runtime uses the POOLED connection
+// (DATABASE_URL, Supabase transaction pooler); `prisma db push`/migrations use
+// the DIRECT connection (DIRECT_URL, session pooler). Run a local Postgres for
+// dev, or point both at your Supabase project.
+// NOTE: status/role/priority are stored as strings and validated in the app
+// layer (see src/lib/constants.ts) — kept that way from the SQLite era so the
+// app code needs no change.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+/// A tenant. Everything below is scoped to a company.
+model Company {
+  id          String   @id @default(cuid())
+  name        String
+  industry    String?
+  description String?
+  website     String?
+  size        String? // e.g. "1-10", "11-50", "51-200"
+  goals       String? // free-text business goals used to steer agents
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users        User[]
+  agents       Agent[]
+  tasks        Task[]
+  proposals    Proposal[]
+  kpis         Kpi[]
+  activities   Activity[]
+  chatMessages ChatMessage[]
+  deliverables Deliverable[]
+  integrations Integration[]
+  invitations  Invitation[]
+}
+
+/// A human user who logs in. role: OWNER | ADMIN | MEMBER
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         String   @default("OWNER")
+  companyId    String
+  company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+
+  decisions Proposal[] @relation("ProposalDecider")
+
+  @@index([companyId])
+}
+
+/// An AI agent occupying a role on the org chart. key: ceo|sales|hr|it|finance|marketing|graphics|cto|assistant1|assistant2
+model Agent {
+  id          String  @id @default(cuid())
+  companyId   String
+  company     Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  key         String
+  name        String
+  title       String
+  department  String
+  description String
+  emoji       String  @default("🤖")
+  color       String  @default("#6366f1")
+  reportsToId String? // self-relation: who this agent reports to (CEO for most)
+  reportsTo   Agent?  @relation("OrgChart", fields: [reportsToId], references: [id])
+  reports     Agent[] @relation("OrgChart")
+  isActive    Boolean @default(true)
+  createdAt   DateTime @default(now())
+
+  tasks          Task[]        @relation("OwnedTasks")
+  delegatedTasks Task[]        @relation("Delegations")
+  proposals      Proposal[]
+  kpis           Kpi[]
+  activities     Activity[]
+  chatMessages   ChatMessage[]
+  deliverables   Deliverable[]
+
+  @@unique([companyId, key])
+  @@index([companyId])
+}
+
+/// A suggested action an agent surfaces for CEO approval.
+/// status: PENDING | APPROVED | REJECTED   priority: LOW | MEDIUM | HIGH
+model Proposal {
+  id           String    @id @default(cuid())
+  companyId    String
+  company      Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  agentId      String
+  agent        Agent     @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  title        String
+  summary      String
+  rationale    String
+  category     String    @default("general")
+  priority     String    @default("MEDIUM")
+  status       String    @default("PENDING")
+  decidedById  String?
+  decidedBy    User?     @relation("ProposalDecider", fields: [decidedById], references: [id])
+  decidedAt    DateTime?
+  decisionNote String?
+  createdAt    DateTime  @default(now())
+
+  task Task? // created when approved
+
+  @@index([companyId, status])
+  @@index([agentId])
+}
+
+/// Work an agent is doing / has done. status: TODO | IN_PROGRESS | DONE | BLOCKED
+model Task {
+  id          String    @id @default(cuid())
+  companyId   String
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  agentId     String
+  agent       Agent     @relation("OwnedTasks", fields: [agentId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  status      String    @default("TODO")
+  priority    String    @default("MEDIUM")
+  dueDate     DateTime?
+  completedAt DateTime?
+  proposalId  String?   @unique
+  proposal    Proposal? @relation(fields: [proposalId], references: [id])
+  // Set when another agent handed this work off (agent-to-agent collaboration).
+  delegatedByAgentId String?
+  delegatedBy        Agent?  @relation("Delegations", fields: [delegatedByAgentId], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  deliverables Deliverable[]
+
+  @@index([companyId, status])
+  @@index([agentId])
+}
+
+/// A measurable indicator shown on an agent dashboard.
+model Kpi {
+  id        String   @id @default(cuid())
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  agentId   String
+  agent     Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  name      String
+  value     Float    @default(0)
+  target    Float?
+  unit      String   @default("")
+  period    String // ISO date string "YYYY-MM-DD" for daily snapshots
+  createdAt DateTime @default(now())
+
+  @@index([companyId, agentId])
+  @@index([agentId, name, period])
+}
+
+/// Activity feed / daily reports. type: REPORT | PROPOSAL | TASK | INFO
+model Activity {
+  id        String   @id @default(cuid())
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  agentId   String?
+  agent     Agent?   @relation(fields: [agentId], references: [id], onDelete: SetNull)
+  type      String   @default("INFO")
+  message   String
+  createdAt DateTime @default(now())
+
+  @@index([companyId, createdAt])
+}
+
+/// A message in a 1:1 chat between a user and an agent. role: user | assistant
+model ChatMessage {
+  id        String   @id @default(cuid())
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  agentId   String
+  agent     Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  role      String
+  content   String
+  createdAt DateTime @default(now())
+
+  @@index([agentId, createdAt])
+}
+
+/// A real work product an agent produced when executing a task (Markdown).
+model Deliverable {
+  id        String   @id @default(cuid())
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  agentId   String
+  agent     Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  taskId    String?
+  task      Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  title     String
+  kind      String   @default("Document") // e.g. "Blog post", "Email sequence", "Plan"
+  content   String // Markdown body of the actual work
+  source    String   @default("openai") // openai | mock
+  createdAt DateTime @default(now())
+
+  @@index([companyId, createdAt])
+  @@index([agentId])
+}
+
+/// A connected external account (OAuth). provider: "google" (Gmail), etc.
+/// NOTE: tokens are stored as-is for local dev — encrypt at rest in production.
+model Integration {
+  id           String    @id @default(cuid())
+  companyId    String
+  company      Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  provider     String
+  accountEmail String?
+  accessToken  String
+  refreshToken String?
+  scope        String?
+  expiresAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([companyId, provider])
+}
+
+/// An invitation for a colleague to join a company workspace.
+/// status: PENDING | ACCEPTED | REVOKED   role: ADMIN | MEMBER
+model Invitation {
+  id          String   @id @default(cuid())
+  companyId   String
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  email       String
+  role        String   @default("MEMBER")
+  token       String   @unique
+  invitedById String?
+  status      String   @default("PENDING")
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+
+  @@index([companyId, status])
+}

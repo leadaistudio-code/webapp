@@ -1,0 +1,246 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ── Light theme (default tokens) ─────────────────────────────── */
+:root {
+  --background: #f5f6fb;
+  --foreground: #0e1016;
+  --card: #ffffff;
+  --card-foreground: #0e1016;
+  --muted: #eceef6;
+  --muted-foreground: #586074;
+  --border: #e2e5ef;
+  --input: #e2e5ef;
+  --ring: #7c5cff;
+  --primary: #7c5cff;
+  --primary-foreground: #ffffff;
+  --accent: #efeaff;
+  --accent-foreground: #5b34d6;
+  --success: #16a34a;
+  --warning: #c2740a;
+  --danger: #dc2626;
+  --radius: 1.1rem;
+
+  --grad-1: #7c5cff;
+  --grad-2: #d946ef;
+  --grad-3: #22d3ee;
+}
+
+/* ── Premium dark theme ───────────────────────────────────────── */
+.dark {
+  --background: #050509;
+  --foreground: #e8eaf1;
+  --card: #0d0d15;
+  --card-foreground: #e8eaf1;
+  --muted: #16161f;
+  --muted-foreground: #9498a6;
+  --border: #20212c;
+  --input: #1a1a24;
+  --ring: #8b5cf6;
+  --primary: #8b6dff;
+  --primary-foreground: #ffffff;
+  --accent: #18142e;
+  --accent-foreground: #cabdff;
+  --success: #34d399;
+  --warning: #fbbf24;
+  --danger: #f87171;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 0.4rem);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-display);
+}
+
+* {
+  border-color: var(--border);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  color: var(--foreground);
+  background-color: var(--background);
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: var(--font-display), var(--font-geist-sans), system-ui, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+/* ── Aurora background ─────────────────────────────────────────── */
+.aurora {
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  overflow: hidden;
+  pointer-events: none;
+}
+.aurora-blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(80px);
+  opacity: 0.55;
+  will-change: transform;
+}
+.dark .aurora-blob { opacity: 0.4; }
+.aurora-blob.b1 { width: 42rem; height: 42rem; top: -12rem; left: -8rem; background: radial-gradient(circle at 30% 30%, var(--grad-1), transparent 70%); animation: drift1 22s ease-in-out infinite; }
+.aurora-blob.b2 { width: 38rem; height: 38rem; top: -6rem; right: -10rem; background: radial-gradient(circle at 70% 30%, var(--grad-2), transparent 70%); animation: drift2 26s ease-in-out infinite; }
+.aurora-blob.b3 { width: 34rem; height: 34rem; bottom: -14rem; left: 30%; background: radial-gradient(circle at 50% 50%, var(--grad-3), transparent 70%); animation: drift3 30s ease-in-out infinite; }
+
+/* faint grain texture for depth */
+.aurora::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@keyframes drift1 { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(6rem,4rem) scale(1.1); } }
+@keyframes drift2 { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(-5rem,5rem) scale(1.08); } }
+@keyframes drift3 { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(3rem,-4rem) scale(1.12); } }
+
+/* ── Utilities ─────────────────────────────────────────────────── */
+.glass {
+  background: color-mix(in oklab, var(--card) 65%, transparent);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border: 1px solid color-mix(in oklab, var(--foreground) 9%, transparent);
+}
+
+.gradient-text {
+  background: linear-gradient(100deg, var(--grad-1), var(--grad-2), var(--grad-3));
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 6s linear infinite;
+}
+
+.gradient-border {
+  position: relative;
+  background: var(--card);
+  border-radius: var(--radius);
+}
+.gradient-border::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(120deg, var(--grad-1), var(--grad-2), var(--grad-3));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* animated conic ring used on premium cards */
+.conic-ring {
+  position: relative;
+}
+.conic-ring::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: conic-gradient(from var(--angle, 0deg), var(--grad-1), var(--grad-2), var(--grad-3), var(--grad-1));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  animation: spin 6s linear infinite;
+}
+.conic-ring:hover::before { opacity: 0.9; }
+
+.glow {
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--primary) 28%, transparent),
+    0 18px 50px -16px color-mix(in oklab, var(--primary) 55%, transparent);
+}
+
+/* mouse-follow spotlight (set --mx/--my from JS) */
+.spotlight { position: relative; overflow: hidden; }
+.spotlight::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 0%), color-mix(in oklab, var(--primary) 22%, transparent), transparent 60%);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+.spotlight:hover::after { opacity: 1; }
+
+.bg-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--foreground) 6%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--foreground) 6%, transparent) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 40%, transparent 75%);
+}
+
+/* marquee */
+.marquee { display: flex; width: max-content; animation: marquee 32s linear infinite; }
+.marquee-track:hover .marquee { animation-play-state: paused; }
+
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes shimmer { to { background-position: 200% center; } }
+@keyframes spin { to { --angle: 360deg; } }
+@keyframes floaty { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+.animate-float { animation: floaty 6s ease-in-out infinite; }
+
+@property --angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: var(--muted-foreground); }
+
+.prose-deliverable {
+  --tw-prose-body: var(--foreground);
+  --tw-prose-headings: var(--foreground);
+  --tw-prose-bold: var(--foreground);
+  --tw-prose-links: var(--accent-foreground);
+  --tw-prose-bullets: var(--muted-foreground);
+  --tw-prose-quotes: var(--muted-foreground);
+  --tw-prose-code: var(--accent-foreground);
+  --tw-prose-hr: var(--border);
+  --tw-prose-th-borders: var(--border);
+  --tw-prose-td-borders: var(--border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora-blob, .marquee, .gradient-text, .conic-ring::before, .animate-float { animation: none !important; }
+}
